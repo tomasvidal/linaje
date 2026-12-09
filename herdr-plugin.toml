@@ -1,0 +1,14 @@
+id = "linaje"
+name = "Linaje"
+version = "0.1.0"
+min_herdr_version = "0.9.0"
+description = "Grafo de commits del repo del pane actual, con ramas, versiones y detalle."
+platforms = ["windows", "macos", "linux"]
+
+# Abre (o cierra, si ya esta abierto) linaje al costado del pane actual,
+# apuntando al repo git donde esta parado ese pane.
+[[actions]]
+id = "abrir"
+title = "Linaje: mostrar u ocultar el historial del repo"
+description = "Abre el grafo de commits del repo del pane actual en un split."
+command = ["node", "bin/abrir.js"]
