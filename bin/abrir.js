@@ -19,6 +19,11 @@ function main() {
   const origen = panes.find((p) => p.pane_id === process.env.HERDR_PANE_ID) || panes.find((p) => p.focused);
   if (!origen) throw new Error('No encontre el pane actual');
 
+  // Si hay un agente corriendo, el comando se tipearia dentro de el en vez de en el shell.
+  if (origen.agent) {
+    throw new Error(`Este pane tiene un agente (${origen.agent}) corriendo: abri linaje en un pane con la terminal libre`);
+  }
+
   // Corre linaje en el mismo pane, en la carpeta donde ya esta parada la terminal.
   // Con q vuelve al prompt; si la carpeta no es un repo, linaje lo avisa y vuelve al prompt.
   const cmd = win ? `& python "${SCRIPT}"` : `python3 "${SCRIPT}"`;
