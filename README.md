@@ -10,7 +10,7 @@ Los colores de las ramas salen de la paleta Okabe-Ito, pensada para que se disti
 python linaje.py [-C RUTA] [-n MAX] [--rama NOMBRE] [--solo-main] [--sin-remotas] [--ancho N] [--versiones] [--sin-pager]
 ```
 
-Requiere Python 3 y git. Probado en Windows; el soporte de teclado para Linux y macOS esta implementado pero sin probar. Si la carpeta no es un repo git, muestra el error y espera Enter.
+Requiere Python 3 y git. Probado en Windows; el soporte de teclado para Linux y macOS esta implementado pero sin probar. Si la carpeta no es un repo git, muestra el error y vuelve al prompt para que ajustes la ruta con `cd`.
 
 ## Teclas
 
@@ -47,4 +47,4 @@ type = "plugin_action"
 command = "linaje.abrir"
 ```
 
-El atajo abre `linaje` en un split al lado del pane actual, en el repo git donde esta parado ese pane (si no esta en un repo, el pane muestra el error). Volver a apretarlo lo cierra.
+Posicionate con `cd` en la carpeta del repo y apretá `prefix+l`: `linaje` se abre en ese mismo pane. Con `q` volvés al prompt. Si la carpeta no es un repo, muestra el error y listo: hacé `cd` a un repo y repetí.

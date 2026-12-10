@@ -37,6 +37,15 @@ def c(n, txt, bold=False):
     return f"\x1b[{'1;' if bold else ''}38;{col}m{txt}{RST}"
 
 
+_PREFIJO_COMMIT = re.compile(r"^(\w+(?:\([^)]*\))?!?:)")
+
+
+def negrita_prefijo(txt):
+    """Pone en negrita el tipo del commit (feat:, fix(scope):, ...) sin tocar color ni fondo."""
+    m = _PREFIJO_COMMIT.match(txt)
+    return f"\x1b[1m{m.group(1)}\x1b[22m{txt[m.end():]}" if m else txt
+
+
 def largo_visible(s):
     return len(re.sub(r"\x1b\[[0-9;]*m", "", s))
 
@@ -317,7 +326,7 @@ def construir(repo, maximo, ancho_term, filtro=("todas", [])):
         izq += "".join(c(AMARILLO, f"[{t}] ", bold=True) for t in tags)
         espacio = ancho_term - largo_visible(izq) - largo_visible(meta) - 1
         txt = asunto if len(asunto) <= max(espacio, 8) else asunto[: max(espacio, 8) - 1] + "…"
-        lineas.append(izq + txt + " " * max(0, espacio - len(txt)) + meta)
+        lineas.append(izq + negrita_prefijo(txt) + " " * max(0, espacio - len(txt)) + meta)
         hashes.append(h)
         textos.append(" ".join([asunto, autor, h, refs]).lower())
     return lineas, hashes, textos
@@ -343,7 +352,7 @@ def construir_versiones(repo, maximo, ancho_term):
         base = c(AMARILLO, nombre.ljust(14), True) + c(245, fecha_dmy(fecha).ljust(12)) + c((0, 204, 150), f"+{n}".ljust(7))
         resto = ancho_term - 14 - 12 - 7 - 1
         txt = asunto if len(asunto) <= resto else asunto[: max(resto, 4) - 1] + "…"
-        lineas.append(base + txt)
+        lineas.append(base + negrita_prefijo(txt))
         hashes.append(h)
         textos.append(f"{nombre} {asunto}".lower())
     if not tags:
@@ -617,8 +626,7 @@ def main():
         sys.stdout.reconfigure(encoding="utf-8")
         print(c((240, 100, 40), "linaje: esta carpeta no es un repositorio git", True))
         print(c(GRIS, ruta))
-        if interactivo:
-            input("\nEnter para cerrar...")
+        print(c(GRIS, "Hacé cd a la carpeta de un repo y volvé a abrirlo."))
         sys.exit(1)
 
     ramas = list(a.rama)

@@ -1,10 +1,8 @@
 'use strict';
-// Abre linaje en un split al lado del pane actual, en el repo donde esta parado ese pane.
-// Si ya hay un pane "Linaje" en la pestana, lo cierra (alterna).
+// Corre linaje dentro del pane actual, en la carpeta donde esta parada la terminal.
 const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 
-const ETIQUETA = 'Linaje';
 const SCRIPT = path.resolve(__dirname, '..', 'linaje.py');
 const win = process.platform === 'win32';
 
@@ -16,33 +14,15 @@ function herdr(args) {
   return r.stdout.trim() ? JSON.parse(r.stdout).result : null;
 }
 
-function raizGit(carpeta) {
-  const r = spawnSync('git', ['-C', carpeta, 'rev-parse', '--show-toplevel'], { encoding: 'utf8', windowsHide: true });
-  return r.status === 0 && r.stdout.trim() ? path.normalize(r.stdout.trim()) : carpeta;
-}
-
 function main() {
   const panes = herdr(['pane', 'list']).panes;
   const origen = panes.find((p) => p.pane_id === process.env.HERDR_PANE_ID) || panes.find((p) => p.focused);
   if (!origen) throw new Error('No encontre el pane actual');
 
-  const abiertos = panes.filter((p) => p.tab_id === origen.tab_id && p.label === ETIQUETA);
-  if (abiertos.length) {
-    for (const p of abiertos) herdr(['pane', 'close', p.pane_id]);
-    return;
-  }
-
-  // Si el pane actual esta en un repo, se abre en su raiz; si no, linaje muestra el error.
-  const carpeta = raizGit(origen.foreground_cwd || origen.cwd);
-  const ancho = herdr(['pane', 'layout', '--pane', origen.pane_id]).layout.panes
-    .find((p) => p.pane_id === origen.pane_id)?.rect.width ?? 0;
-  const { pane } = herdr([
-    'pane', 'split', origen.pane_id, '--direction', ancho >= 100 ? 'right' : 'down', '--cwd', carpeta,
-  ]);
-  herdr(['pane', 'rename', pane.pane_id, ETIQUETA]);
-  // Al salir de linaje el shell se cierra y con el, el pane.
-  const cmd = win ? `& python "${SCRIPT}"; exit` : `python3 "${SCRIPT}"; exit`;
-  herdr(['pane', 'run', pane.pane_id, cmd]);
+  // Corre linaje en el mismo pane, en la carpeta donde ya esta parada la terminal.
+  // Con q vuelve al prompt; si la carpeta no es un repo, linaje lo avisa y vuelve al prompt.
+  const cmd = win ? `& python "${SCRIPT}"` : `python3 "${SCRIPT}"`;
+  herdr(['pane', 'run', origen.pane_id, cmd]);
 }
 
 try {
