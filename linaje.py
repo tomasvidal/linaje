@@ -37,7 +37,12 @@ def c(n, txt, bold=False):
     return f"\x1b[{'1;' if bold else ''}38;{col}m{txt}{RST}"
 
 
-_PREFIJO_COMMIT = re.compile(r"^(\w+(?:\([^)]*\))?!?:)")
+def atenuar(col, f=0.6):
+    """Mismo color de la linea pero mas oscuro, para ramas ya mergeadas y borradas."""
+    return tuple(int(x * f) for x in col) if isinstance(col, tuple) else GRIS_BORRADA
+
+
+_PREFIJO_COMMIT =re.compile(r"^(\w+(?:\([^)]*\))?!?:)")
 
 
 def negrita_prefijo(txt):
@@ -157,17 +162,42 @@ class Carriles:
         self.sig += 1
         return col
 
-    def libre(self):
-        for i, v in enumerate(self.lista):
-            if v is None:
+    def libre(self, preferida=None, desde=0):
+        """Carril libre. `preferida` es una columna fija (main/dev); el resto busca desde `desde`."""
+        if preferida is not None:
+            while len(self.lista) <= preferida:
+                self.lista.append(None)
+            if self.lista[preferida] is None:
+                return preferida
+        for i in range(desde, len(self.lista)):
+            if self.lista[i] is None:
                 return i
+        while len(self.lista) < desde:
+            self.lista.append(None)
         self.lista.append(None)
         return len(self.lista) - 1
+
+
+def columnas_fijas(commits):
+    """(hash de la punta -> columna fija, cantidad de columnas reservadas).
+    main va siempre en la primera columna y dev en la siguiente; las demas ramas, despues."""
+    grupos = (("main", "master"), ("dev", "develop"))
+    tips = {}
+    for h, _p, refs, *_ in commits:
+        for n in nombres_de_refs(refs):
+            tips.setdefault(n, h)
+    fijas = {}
+    for grupo in grupos:
+        h = next((tips[n] for n in grupo if n in tips), None)
+        if h is not None:
+            fijas.setdefault(h, len(set(fijas.values())))
+    return fijas, len(set(fijas.values()))
 
 
 def dibujar(commits):
     car = Carriles()
     puntas = colores_de_puntas(commits)
+    fijas, reservadas = columnas_fijas(commits)
     filas = []
     for h, padres, refs, autor, fecha, asunto in commits:
         esperando = [i for i, v in enumerate(car.lista) if v and v[0] == h]
@@ -177,7 +207,7 @@ def dibujar(commits):
             if h in puntas:
                 color = car.elegir(puntas[h], menos=col)
         else:
-            col = car.libre()
+            col = car.libre(fijas.get(h), reservadas)
             color = car.elegir(puntas.get(h))
         convergen = [i for i in esperando if i != col]
         colores_conv = {i: car.lista[i][1] for i in convergen}
@@ -194,7 +224,7 @@ def dibujar(commits):
                 if ya is not None:
                     nuevos.append((ya, car.lista[ya][1]))
                 else:
-                    i = car.libre()
+                    i = car.libre(fijas.get(p), reservadas)
                     col_p = car.elegir(puntas.get(p))
                     car.lista[i] = (p, col_p)
                     nuevos.append((i, col_p))
@@ -249,7 +279,7 @@ def partir_refs(refs, color):
         if r.startswith("tag: "):
             tags.append(r[5:])
         elif r.startswith("HEAD -> "):
-            ramas.append(("* " + r[8:], BLANCO, True))
+            ramas.append(("* " + r[8:], color, True))
         elif r == "HEAD":
             ramas.append(("HEAD", BLANCO, True))
         elif "/" in r:
@@ -303,7 +333,7 @@ def construir(repo, maximo, ancho_term, filtro=("todas", [])):
     for f in filas:
         ramas, tags = partir_refs(f[4], f[2])
         if not ramas and f[3] in borradas:
-            ramas = [(f"({borradas[f[3]]})", GRIS_BORRADA, False)]
+            ramas = [(f"({borradas[f[3]]})", atenuar(f[2]), False)]
         partidos.append((ramas, tags))
 
     # modo angosto: se va sacando informacion secundaria a medida que falta ancho
